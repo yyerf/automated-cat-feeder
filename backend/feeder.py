@@ -23,7 +23,10 @@ def create_app() -> Flask:
     debounce_seconds = int(os.getenv("FEEDER_DEBOUNCE_SECONDS", "60"))
     db.init_db(db_path)
 
-    servo = ServoFeeder()
+    servo_config_path = Path(
+        os.getenv("FEEDER_SERVO_CONFIG_PATH", str(db_path.with_name("servo_calibration.json")))
+    ).expanduser()
+    servo = ServoFeeder(config_path=servo_config_path)
     feeder_scheduler = FeederScheduler(
         db_path=db_path,
         servo=servo,
@@ -88,12 +91,33 @@ def create_app() -> Flask:
     def servo_test_position():
         payload = request.get_json(silent=True) or {}
         try:
-            duty = float(payload.get("duty"))
+            duty = payload.get("duty")
+            angle = payload.get("angle")
             hold_seconds = float(payload.get("hold_seconds", 1.2))
-            message = app.config["FEEDER_SERVO"].test_position(duty, hold_seconds)
+            result = app.config["FEEDER_SERVO"].test_position(
+                duty=float(duty) if duty is not None else None,
+                angle=float(angle) if angle is not None else None,
+                hold_seconds=hold_seconds,
+            )
         except (TypeError, ValueError) as exc:
             return jsonify({"error": str(exc)}), 400
-        return jsonify({"ok": True, "duty": duty, "message": message}), 200
+        return jsonify({"ok": True, **result}), 200
+
+    @app.post("/servo/calibration")
+    def servo_calibration():
+        payload = request.get_json(silent=True) or {}
+        try:
+            closed_angle = payload.get("closed_angle")
+            open_angle = payload.get("open_angle")
+            reverse = _optional_bool(payload.get("reverse"))
+            config = app.config["FEEDER_SERVO"].update_calibration(
+                closed_angle=float(closed_angle) if closed_angle is not None else None,
+                open_angle=float(open_angle) if open_angle is not None else None,
+                reverse=reverse,
+            )
+        except (TypeError, ValueError, RuntimeError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        return jsonify({"ok": True, "servo_config": config}), 200
 
     @app.get("/schedules")
     def schedules():
@@ -141,6 +165,20 @@ def create_app() -> Flask:
 
 def _scheduler(app: Flask) -> FeederScheduler:
     return app.config["FEEDER_SCHEDULER"]
+
+
+def _optional_bool(value):
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in {"1", "true", "yes", "on"}:
+            return True
+        if normalized in {"0", "false", "no", "off"}:
+            return False
+    raise ValueError("reverse must be true or false")
 
 
 app = create_app()

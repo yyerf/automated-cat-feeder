@@ -51,8 +51,9 @@ class _FeederHomeState extends State<FeederHome> {
   bool loading = true;
   bool feeding = false;
   bool calibrationMoving = false;
+  bool calibrationSaving = false;
   bool calibrationInitialized = false;
-  double calibrationDuty = 7.5;
+  double calibrationAngle = 180;
   Timer? refreshTimer;
   Timer? noticeTimer;
 
@@ -91,10 +92,12 @@ class _FeederHomeState extends State<FeederHome> {
       if (!mounted) return;
       setState(() {
         status = jsonDecode(statusResponse.body) as Map<String, dynamic>;
-        schedules = (jsonDecode(scheduleResponse.body)
-            as Map<String, dynamic>)['schedules'] as List<dynamic>;
+        schedules =
+            (jsonDecode(scheduleResponse.body)
+                    as Map<String, dynamic>)['schedules']
+                as List<dynamic>;
         if (!calibrationInitialized) {
-          calibrationDuty = servoOpenDuty(status) ?? calibrationDuty;
+          calibrationAngle = servoOpenAngle(status) ?? calibrationAngle;
           calibrationInitialized = true;
         }
         loading = false;
@@ -115,14 +118,16 @@ class _FeederHomeState extends State<FeederHome> {
             Uri.parse('$feederBaseUrl/servo/test-position'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
-              'duty': double.parse(calibrationDuty.toStringAsFixed(2)),
+              'angle': calibrationAngle.round(),
               'hold_seconds': 1.2,
             }),
           )
           .timeout(const Duration(seconds: 5));
       if (!mounted) return;
       if (response.statusCode == 200) {
-        showNotice('Moved to ${calibrationDuty.toStringAsFixed(2)}. Tell me this number if it looks right.');
+        showNotice(
+          'Moved to ${calibrationAngle.round()} degrees. Tell me this number if it looks right.',
+        );
       } else {
         final body = jsonDecode(response.body) as Map<String, dynamic>;
         showNotice(body['error'] as String? ?? 'Could not move the servo.');
@@ -133,6 +138,89 @@ class _FeederHomeState extends State<FeederHome> {
     } finally {
       if (mounted) setState(() => calibrationMoving = false);
     }
+  }
+
+  Future<void> saveServoCalibration(String target) async {
+    setState(() => calibrationSaving = true);
+    final angle = calibrationAngle.round();
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$feederBaseUrl/servo/calibration'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              (target == 'open' ? 'open_angle' : 'closed_angle'): angle,
+            }),
+          )
+          .timeout(const Duration(seconds: 5));
+      if (!mounted) return;
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200) {
+        final updatedConfig = body['servo_config'];
+        if (updatedConfig is Map<String, dynamic>) {
+          setState(() {
+            status = {...?status, 'servo_config': updatedConfig};
+          });
+        }
+        showNotice(
+          target == 'open'
+              ? '$angle degrees is saved as open.'
+              : '$angle degrees is saved as closed.',
+        );
+      } else {
+        showNotice(body['error'] as String? ?? 'Could not save that position.');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      showNotice('Could not save that position. Check the feeder connection.');
+    } finally {
+      if (mounted) setState(() => calibrationSaving = false);
+    }
+  }
+
+  Future<void> saveServoDirection(bool reverse) async {
+    setState(() => calibrationSaving = true);
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$feederBaseUrl/servo/calibration'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'reverse': reverse}),
+          )
+          .timeout(const Duration(seconds: 5));
+      if (!mounted) return;
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200) {
+        final updatedConfig = body['servo_config'];
+        if (updatedConfig is Map<String, dynamic>) {
+          setState(() {
+            status = {...?status, 'servo_config': updatedConfig};
+          });
+        }
+        showNotice(
+          reverse
+              ? 'Direction reversed. Try moving the slider again.'
+              : 'Direction set back to normal.',
+        );
+      } else {
+        showNotice(body['error'] as String? ?? 'Could not save direction.');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      showNotice('Could not save direction. Check the feeder connection.');
+    } finally {
+      if (mounted) setState(() => calibrationSaving = false);
+    }
+  }
+
+  Future<void> runSavedOpenPosition() async {
+    final openAngle = servoOpenAngle(status);
+    if (openAngle == null) {
+      showNotice('Save an open position first.');
+      return;
+    }
+    setState(() => calibrationAngle = openAngle);
+    await testServoPosition();
   }
 
   Future<void> feedNow() async {
@@ -155,7 +243,13 @@ class _FeederHomeState extends State<FeederHome> {
 
   Future<void> addSchedule() async {
     final now = DateTime.now();
-    DateTime selected = DateTime(now.year, now.month, now.day, now.hour, now.minute);
+    DateTime selected = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      now.hour,
+      now.minute,
+    );
     final picked = await showCupertinoModalPopup<DateTime>(
       context: context,
       builder: (context) {
@@ -222,13 +316,21 @@ class _FeederHomeState extends State<FeederHome> {
                   _QuietInfoCard(status: status),
                   const SizedBox(height: 18),
                   _ServoCalibrationCard(
-                    duty: calibrationDuty,
+                    angle: calibrationAngle,
                     moving: calibrationMoving,
-                    closedDuty: servoClosedDuty(status),
-                    openDuty: servoOpenDuty(status),
-                    onChanged: (value) => setState(() => calibrationDuty = value),
+                    saving: calibrationSaving,
+                    closedAngle: servoClosedAngle(status),
+                    openAngle: servoOpenAngle(status),
+                    reverse: servoReverse(status),
+                    onChanged: (value) =>
+                        setState(() => calibrationAngle = value),
                     onMove: testServoPosition,
-                    onPreset: (value) => setState(() => calibrationDuty = value),
+                    onPreset: (value) =>
+                        setState(() => calibrationAngle = value),
+                    onSaveClosed: () => saveServoCalibration('closed'),
+                    onSaveOpen: () => saveServoCalibration('open'),
+                    onRunOpen: runSavedOpenPosition,
+                    onReverseChanged: saveServoDirection,
                   ),
                   const SizedBox(height: 26),
                   _ScheduleHeader(onAdd: addSchedule),
@@ -294,7 +396,10 @@ class _NoticeBanner extends StatelessWidget {
               key: ValueKey(text),
               padding: const EdgeInsets.only(bottom: 14),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xffe8f2ff),
                   borderRadius: BorderRadius.circular(14),
@@ -302,7 +407,11 @@ class _NoticeBanner extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(CupertinoIcons.bell_fill, color: Color(0xff007aff), size: 18),
+                    const Icon(
+                      CupertinoIcons.bell_fill,
+                      color: Color(0xff007aff),
+                      size: 18,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -342,7 +451,9 @@ class _ConnectionCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(24),
             ),
             child: Icon(
-              online ? CupertinoIcons.check_mark_circled_solid : CupertinoIcons.exclamationmark_circle_fill,
+              online
+                  ? CupertinoIcons.check_mark_circled_solid
+                  : CupertinoIcons.exclamationmark_circle_fill,
               color: online ? const Color(0xff2da55f) : const Color(0xffff3b30),
             ),
           ),
@@ -361,8 +472,13 @@ class _ConnectionCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  isTestMode ? 'Test mode is on. No motor will move.' : 'Connected to the feeder.',
-                  style: const TextStyle(color: Color(0xff6e6e73), fontSize: 15),
+                  isTestMode
+                      ? 'Test mode is on. No motor will move.'
+                      : 'Connected to the feeder.',
+                  style: const TextStyle(
+                    color: Color(0xff6e6e73),
+                    fontSize: 15,
+                  ),
                 ),
               ],
             ),
@@ -395,7 +511,11 @@ class _FeedButton extends StatelessWidget {
             if (feeding)
               const CupertinoActivityIndicator(color: Colors.white)
             else
-              const Icon(CupertinoIcons.drop_fill, color: Colors.white, size: 20),
+              const Icon(
+                CupertinoIcons.drop_fill,
+                color: Colors.white,
+                size: 20,
+              ),
             const SizedBox(width: 10),
             Text(
               feeding ? 'Feeding...' : 'Feed now',
@@ -425,13 +545,19 @@ class _MealSummary extends StatelessWidget {
           _SummaryLine(
             icon: CupertinoIcons.checkmark_alt_circle,
             label: 'Last fed',
-            value: formatFriendlyDateTime(status?['last_feed_time'], empty: 'Not fed yet'),
+            value: formatFriendlyDateTime(
+              status?['last_feed_time'],
+              empty: 'Not fed yet',
+            ),
           ),
           const _DividerLine(),
           _SummaryLine(
             icon: CupertinoIcons.clock,
             label: 'Next feeding',
-            value: formatFriendlyDateTime(status?['next_feed_time'], empty: 'No feeding time set'),
+            value: formatFriendlyDateTime(
+              status?['next_feed_time'],
+              empty: 'No feeding time set',
+            ),
           ),
         ],
       ),
@@ -440,7 +566,11 @@ class _MealSummary extends StatelessWidget {
 }
 
 class _SummaryLine extends StatelessWidget {
-  const _SummaryLine({required this.icon, required this.label, required this.value});
+  const _SummaryLine({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   final IconData icon;
   final String label;
@@ -504,7 +634,11 @@ class _QuietInfoCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             safetyPauseText(status?['debounce_seconds']),
-            style: const TextStyle(color: Color(0xff6e6e73), fontSize: 15, height: 1.35),
+            style: const TextStyle(
+              color: Color(0xff6e6e73),
+              fontSize: 15,
+              height: 1.35,
+            ),
           ),
         ],
       ),
@@ -514,25 +648,44 @@ class _QuietInfoCard extends StatelessWidget {
 
 class _ServoCalibrationCard extends StatelessWidget {
   const _ServoCalibrationCard({
-    required this.duty,
+    required this.angle,
     required this.moving,
-    required this.closedDuty,
-    required this.openDuty,
+    required this.saving,
+    required this.closedAngle,
+    required this.openAngle,
+    required this.reverse,
     required this.onChanged,
     required this.onMove,
     required this.onPreset,
+    required this.onSaveClosed,
+    required this.onSaveOpen,
+    required this.onRunOpen,
+    required this.onReverseChanged,
   });
 
-  final double duty;
+  final double angle;
   final bool moving;
-  final double? closedDuty;
-  final double? openDuty;
+  final bool saving;
+  final double? closedAngle;
+  final double? openAngle;
+  final bool reverse;
   final ValueChanged<double> onChanged;
   final VoidCallback onMove;
   final ValueChanged<double> onPreset;
+  final VoidCallback onSaveClosed;
+  final VoidCallback onSaveOpen;
+  final VoidCallback onRunOpen;
+  final ValueChanged<bool> onReverseChanged;
 
   @override
   Widget build(BuildContext context) {
+    final closedLabel = closedAngle == null
+        ? 'Closed'
+        : 'Closed ${closedAngle!.round()}°';
+    final openLabel = openAngle == null
+        ? 'Open'
+        : 'Open ${openAngle!.round()}°';
+    final busy = moving || saving;
     return _Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -550,7 +703,7 @@ class _ServoCalibrationCard extends StatelessWidget {
                 ),
               ),
               Text(
-                duty.toStringAsFixed(2),
+                '${angle.round()}°',
                 style: const TextStyle(
                   color: Color(0xff007aff),
                   fontSize: 18,
@@ -561,32 +714,69 @@ class _ServoCalibrationCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Move the slider, tap move, then tell me the number that looks right.',
-            style: TextStyle(color: Color(0xff6e6e73), fontSize: 15, height: 1.35),
+            'Move the slider until the door looks right, then save it as open or closed.',
+            style: TextStyle(
+              color: Color(0xff6e6e73),
+              fontSize: 15,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xfff5f5f7),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Reverse direction',
+                    style: TextStyle(
+                      color: Color(0xff1d1d1f),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                CupertinoSwitch(
+                  value: reverse,
+                  onChanged: busy ? null : onReverseChanged,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           CupertinoSlider(
-            min: 1.0,
-            max: 12.5,
-            divisions: 46,
-            value: duty.clamp(1.0, 12.5),
-            onChanged: moving ? null : onChanged,
+            min: 0,
+            max: 360,
+            divisions: 72,
+            value: angle.clamp(0, 360).toDouble(),
+            onChanged: busy ? null : onChanged,
           ),
           Row(
             children: [
               TextButton(
-                onPressed: moving || closedDuty == null ? null : () => onPreset(closedDuty!),
-                child: Text('Closed ${closedDuty?.toStringAsFixed(2) ?? ''}'),
+                onPressed: busy || closedAngle == null
+                    ? null
+                    : () => onPreset(closedAngle!),
+                child: Text(closedLabel),
               ),
               TextButton(
-                onPressed: moving || openDuty == null ? null : () => onPreset(openDuty!),
-                child: Text('Open ${openDuty?.toStringAsFixed(2) ?? ''}'),
+                onPressed: busy || openAngle == null
+                    ? null
+                    : () => onPreset(openAngle!),
+                child: Text(openLabel),
               ),
               const Spacer(),
               CupertinoButton.filled(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 10,
+                ),
                 borderRadius: BorderRadius.circular(14),
-                onPressed: moving ? null : onMove,
+                onPressed: busy ? null : onMove,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -596,6 +786,61 @@ class _ServoCalibrationCard extends StatelessWidget {
                     ],
                     const Text('Move'),
                   ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: CupertinoButton(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  color: const Color(0xfff5f5f7),
+                  disabledColor: const Color(0xfff5f5f7),
+                  borderRadius: BorderRadius.circular(14),
+                  onPressed: busy ? null : onSaveClosed,
+                  child: const Text(
+                    'Set closed',
+                    style: TextStyle(
+                      color: Color(0xff1d1d1f),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: CupertinoButton(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  color: const Color(0xfff5f5f7),
+                  disabledColor: const Color(0xfff5f5f7),
+                  borderRadius: BorderRadius.circular(14),
+                  onPressed: busy ? null : onSaveOpen,
+                  child: const Text(
+                    'Set open',
+                    style: TextStyle(
+                      color: Color(0xff1d1d1f),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: CupertinoButton(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  color: const Color(0xffe8f2ff),
+                  disabledColor: const Color(0xfff5f5f7),
+                  borderRadius: BorderRadius.circular(14),
+                  onPressed: busy || openAngle == null ? null : onRunOpen,
+                  child: const Text(
+                    'Try open',
+                    style: TextStyle(
+                      color: Color(0xff007aff),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -649,7 +894,11 @@ class _ScheduleRow extends StatelessWidget {
       child: _Panel(
         child: Row(
           children: [
-            const Icon(CupertinoIcons.clock_fill, color: Color(0xff8e8e93), size: 24),
+            const Icon(
+              CupertinoIcons.clock_fill,
+              color: Color(0xff8e8e93),
+              size: 24,
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -666,7 +915,10 @@ class _ScheduleRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     scheduleRunText(schedule['last_run_date']),
-                    style: const TextStyle(color: Color(0xff6e6e73), fontSize: 14),
+                    style: const TextStyle(
+                      color: Color(0xff6e6e73),
+                      fontSize: 14,
+                    ),
                   ),
                 ],
               ),
@@ -815,7 +1067,11 @@ class _RoundIconButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(21),
             border: Border.all(color: const Color(0xffe5e5ea)),
           ),
-          child: Icon(icon, color: quiet ? const Color(0xff6e6e73) : const Color(0xff007aff), size: 21),
+          child: Icon(
+            icon,
+            color: quiet ? const Color(0xff6e6e73) : const Color(0xff007aff),
+            size: 21,
+          ),
         ),
       ),
     );
@@ -840,12 +1096,20 @@ String _friendlyScheduleError(String? message) {
   return 'Could not add that feeding time.';
 }
 
-double? servoOpenDuty(Map<String, dynamic>? status) {
-  return servoConfigNumber(status, 'open_duty');
+double? servoOpenAngle(Map<String, dynamic>? status) {
+  return servoConfigNumber(status, 'open_angle');
 }
 
-double? servoClosedDuty(Map<String, dynamic>? status) {
-  return servoConfigNumber(status, 'closed_duty');
+double? servoClosedAngle(Map<String, dynamic>? status) {
+  return servoConfigNumber(status, 'closed_angle');
+}
+
+bool servoReverse(Map<String, dynamic>? status) {
+  final config = status?['servo_config'];
+  if (config is! Map<String, dynamic>) return false;
+  final value = config['reverse'];
+  if (value is bool) return value;
+  return '$value'.toLowerCase() == 'true';
 }
 
 double? servoConfigNumber(Map<String, dynamic>? status, String key) {
@@ -857,7 +1121,9 @@ double? servoConfigNumber(Map<String, dynamic>? status, String key) {
 }
 
 String safetyPauseText(dynamic secondsValue) {
-  final seconds = secondsValue is int ? secondsValue : int.tryParse('$secondsValue') ?? 0;
+  final seconds = secondsValue is int
+      ? secondsValue
+      : int.tryParse('$secondsValue') ?? 0;
   if (seconds <= 0) return 'The feeder can run again right away.';
   if (seconds < 60) {
     return 'After feeding, the app waits $seconds seconds before another feed can start.';

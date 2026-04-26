@@ -12,6 +12,8 @@ WorkingDirectory=/opt/automated-cat-feeder/backend
 Environment=FEEDER_HOST=0.0.0.0
 Environment=FEEDER_PORT=6767
 Environment=FEEDER_DB_PATH=/var/lib/automated-cat-feeder/feeder.sqlite3
+Environment=FEEDER_SERVO_CONFIG_PATH=/var/lib/automated-cat-feeder/servo_calibration.json
+Environment=FEEDER_SERVO_REVERSE=0
 Environment=FEEDER_DRY_RUN=0
 Environment=FEEDER_DEBOUNCE_SECONDS=60
 ExecStart=/opt/automated-cat-feeder/backend/.venv/bin/python /opt/automated-cat-feeder/backend/feeder.py

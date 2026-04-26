@@ -96,15 +96,23 @@ Response:
   "frequency_hz": 50,
   "closed_duty": 2.5,
   "open_duty": 7.5,
+  "closed_angle": 0,
+  "open_angle": 180,
+  "min_duty": 2.5,
+  "max_duty": 12.5,
+  "max_angle": 360,
+  "reverse": false,
   "move_seconds": 0.55,
   "hold_seconds": 0.65,
+  "calibration_saved": true,
+  "calibration_path": "/var/lib/automated-cat-feeder/servo_calibration.json",
   "mode": "gpio"
 }
 ```
 
 ## POST /servo/test-position
 
-Moves the servo to one duty value for a short calibration test. This does not create a feed event and does not use the normal feeding safety pause.
+Moves the servo to one 0-360 degree position for a short calibration test. This does not create a feed event and does not use the normal feeding safety pause.
 
 Use with an empty feeder.
 
@@ -113,7 +121,7 @@ Command:
 ```bash
 curl -X POST http://localhost:6767/servo/test-position \
   -H 'Content-Type: application/json' \
-  -d '{"duty":7.5,"hold_seconds":1.2}'
+  -d '{"angle":180,"hold_seconds":1.2}'
 ```
 
 Response:
@@ -121,8 +129,45 @@ Response:
 ```json
 {
   "ok": true,
+  "angle": 180,
   "duty": 7.5,
-  "message": "Servo moved to duty 7.50."
+  "message": "Servo moved to 180 degrees."
+}
+```
+
+## POST /servo/calibration
+
+Saves the tested angle as the real open or closed position. Feed Now and scheduled feeds use these saved positions immediately.
+
+Command:
+
+```bash
+curl -X POST http://localhost:6767/servo/calibration \
+  -H 'Content-Type: application/json' \
+  -d '{"open_angle":215}'
+```
+
+You can save either value, or both:
+
+```json
+{
+  "closed_angle": 15,
+  "open_angle": 215,
+  "reverse": true
+}
+```
+
+Response:
+
+```json
+{
+  "ok": true,
+  "servo_config": {
+    "closed_angle": 15,
+    "open_angle": 215,
+    "reverse": true,
+    "calibration_saved": true
+  }
 }
 ```
 

@@ -11,6 +11,7 @@ The backend reads these environment variables.
 | `FEEDER_HOST` | `0.0.0.0` | Flask bind address. |
 | `FEEDER_PORT` | `6767` | Flask API port. |
 | `FEEDER_DB_PATH` | `backend/feeder.sqlite3` | SQLite database path. |
+| `FEEDER_SERVO_CONFIG_PATH` | next to database | Saved servo calibration file path. |
 | `FEEDER_DRY_RUN` | automatic | `1` simulates servo, `0` requires real GPIO. |
 | `FEEDER_DEBOUNCE_SECONDS` | `60` | Minimum seconds between successful feed actions. |
 | `FEEDER_TIMEZONE` | system local timezone | Timezone for APScheduler cron triggers. |
@@ -18,6 +19,12 @@ The backend reads these environment variables.
 | `FEEDER_SERVO_FREQUENCY_HZ` | `50` | Servo PWM frequency. |
 | `FEEDER_SERVO_CLOSED_DUTY` | `2.5` | Closed gate position. |
 | `FEEDER_SERVO_OPEN_DUTY` | `7.5` | Open gate position. |
+| `FEEDER_SERVO_CLOSED_ANGLE` | unset | Optional closed gate angle from `0` to `360`; overrides closed duty. |
+| `FEEDER_SERVO_OPEN_ANGLE` | unset | Optional open gate angle from `0` to `360`; overrides open duty. |
+| `FEEDER_SERVO_MIN_DUTY` | `2.5` | PWM duty used for `0` degrees. |
+| `FEEDER_SERVO_MAX_DUTY` | `12.5` | PWM duty used for `360` degrees. |
+| `FEEDER_SERVO_MAX_ANGLE` | `360` | Maximum calibration angle. |
+| `FEEDER_SERVO_REVERSE` | `0` | `1` reverses the direction of the angle slider. |
 | `FEEDER_SERVO_MOVE_SECONDS` | `0.55` | Time for the servo to reach each position. |
 | `FEEDER_SERVO_HOLD_SECONDS` | `0.65` | Time held open during a feed. |
 
@@ -68,8 +75,9 @@ Environment=FEEDER_PORT=6767
 Environment=FEEDER_DB_PATH=/var/lib/automated-cat-feeder/feeder.sqlite3
 Environment=FEEDER_DRY_RUN=0
 Environment=FEEDER_DEBOUNCE_SECONDS=60
-Environment=FEEDER_SERVO_CLOSED_DUTY=2.5
-Environment=FEEDER_SERVO_OPEN_DUTY=7.5
+Environment=FEEDER_SERVO_REVERSE=0
+Environment=FEEDER_SERVO_CLOSED_ANGLE=0
+Environment=FEEDER_SERVO_OPEN_ANGLE=180
 ExecStart=/opt/automated-cat-feeder/backend/.venv/bin/python /opt/automated-cat-feeder/backend/feeder.py
 ```
 
@@ -106,31 +114,24 @@ What to tune:
 - `move_seconds`: time for the servo to reach each position.
 - `hold_seconds`: time held open during a dispense.
 
-After finding good values, save them on the Pi:
-
-```bash
-sudo nano /etc/default/automated-cat-feeder
-```
-
-Example:
+After finding good values in the app, tap `Set closed` and `Set open`. The backend saves them to:
 
 ```text
-FEEDER_SERVO_CLOSED_DUTY=2.75
-FEEDER_SERVO_OPEN_DUTY=7.25
+/var/lib/automated-cat-feeder/servo_calibration.json
 ```
 
-Restart:
+Those saved values are used right away for `Feed now` and scheduled feeds.
 
-```bash
-sudo systemctl restart automated-cat-feeder
-```
+You can still set default values in `/etc/default/automated-cat-feeder`, but the saved calibration file is the normal way to tune the feeder after installation.
 
 Calibration rule:
 
 - Start with the feeder empty.
 - Use dry-run for API/app tests.
 - Switch to GPIO mode only when wiring is checked.
-- Move in small duty-cycle changes, such as `0.25`.
+- Move in small angle changes, such as `5` degrees.
+- Turn on `Reverse direction` if increasing the slider moves the horn the wrong way.
+- Save the real physical open angle even if it is not exactly `180`.
 
 ## Mobile App Base URL
 

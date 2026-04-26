@@ -140,7 +140,14 @@ Recommended fix:
 
 ## Calibration
 
-The phone app has a `Servo position` calibration card. Move the slider, tap `Move`, and note the number that gives the position you want.
+The phone app has a `Servo position` calibration card. Move the 0-360 degree slider, tap `Move`, and save the degree that gives the position you want.
+
+Use:
+
+- `Reverse direction` if increasing the angle moves the white servo horn away from the direction you want.
+- `Set closed` when the door is fully closed.
+- `Set open` when the door is open enough to drop food.
+- `Try open` to test the saved open position.
 
 Use the calibration tool with an empty feeder.
 
@@ -149,37 +156,37 @@ You can also test from the Pi:
 ```bash
 curl -X POST http://localhost:6767/servo/test-position \
   -H 'Content-Type: application/json' \
-  -d '{"duty":7.5,"hold_seconds":1.2}'
+  -d '{"angle":180,"hold_seconds":1.2}'
 ```
 
-After finding the closed and open values, save them in:
-
-```text
-/etc/default/automated-cat-feeder
-```
-
-Example:
-
-```text
-FEEDER_SERVO_CLOSED_DUTY=2.75
-FEEDER_SERVO_OPEN_DUTY=7.25
-```
-
-Then restart:
+To save an open position from the Pi:
 
 ```bash
-sudo systemctl restart automated-cat-feeder
+curl -X POST http://localhost:6767/servo/calibration \
+  -H 'Content-Type: application/json' \
+  -d '{"open_angle":215}'
 ```
+
+To reverse the slider direction from the Pi:
+
+```bash
+curl -X POST http://localhost:6767/servo/calibration \
+  -H 'Content-Type: application/json' \
+  -d '{"reverse":true}'
+```
+
+The backend saves calibration in `/var/lib/automated-cat-feeder/servo_calibration.json` and uses it right away. You do not need to restart the service after saving from the app.
 
 Suggested calibration process:
 
 1. Keep the dispenser empty.
-2. Start with the current defaults.
-3. Trigger one feed.
-4. If closed is not closed, adjust `closed_duty` by `0.25`.
-5. If open does not release enough, adjust `open_duty` by `0.25`.
-6. If the servo does not finish moving, increase `move_seconds`.
-7. If too much food releases, reduce `hold_seconds` or change the mechanism opening.
+2. Move the slider to test one angle.
+3. If increasing the angle moves the white horn the wrong way, turn on `Reverse direction`.
+4. When the gate is fully closed, tap `Set closed`.
+5. When the gate is open enough, tap `Set open`.
+6. Tap `Try open` and confirm the saved open position.
+7. If the servo does not finish moving, increase `move_seconds`.
+8. If too much food releases, reduce `hold_seconds` or change the mechanism opening.
 
 ## Safety Rules
 

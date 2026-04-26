@@ -74,6 +74,14 @@ For safe software-only testing first:
 FEEDER_DRY_RUN=1 ./scripts/install_rpi.sh
 ```
 
+After the first install, use the faster update script for normal code changes:
+
+```bash
+./scripts/update_rpi.sh
+```
+
+It skips OS package installation and only updates project files, Python requirements, and restarts the service.
+
 The installer does these things:
 
 - Installs Python, SQLite, GPIO support, and system tools.
