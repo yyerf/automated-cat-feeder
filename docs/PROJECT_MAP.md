@@ -40,23 +40,10 @@ backend/requirements.txt
 
 ```text
 mobile_app/lib/main.dart
-mobile_app/lib/config/app_config.dart
-mobile_app/lib/services/feeder_api_client.dart
-mobile_app/lib/state/feeder_controller.dart
-mobile_app/lib/models/
-mobile_app/lib/screens/
-mobile_app/lib/widgets/
 mobile_app/test/widget_test.dart
 ```
 
-- `mobile_app/lib/main.dart`: app theme, navigation shell, settings sheet, and app bootstrap.
-- `mobile_app/lib/config/app_config.dart`: default feeder base URL and saved URL logic.
-- `mobile_app/lib/services/feeder_api_client.dart`: HTTP calls, timeout handling, retries, and API error parsing.
-- `mobile_app/lib/state/feeder_controller.dart`: app state, polling, feed-now action, schedule CRUD, and connection state.
-- `mobile_app/lib/models/`: JSON models for status, feed result, schedules, and feed events.
-- `mobile_app/lib/screens/home_screen.dart`: feed-now, status, and recent activity UI.
-- `mobile_app/lib/screens/schedule_screen.dart`: schedule list, add schedule, and delete schedule UI.
-- `mobile_app/lib/widgets/`: reusable UI pieces.
+- `mobile_app/lib/main.dart`: app theme, UI, API calls, polling, feed-now action, and schedule CRUD.
 - `mobile_app/test/widget_test.dart`: basic Flutter construction test.
 
 ## Runtime Data Locations

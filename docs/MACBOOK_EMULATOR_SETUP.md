@@ -365,7 +365,7 @@ In the emulator:
 3. Tap `Feed Now`.
 4. You should see a success message.
 5. Tap `Feed Now` again immediately.
-6. You should see a debounce message.
+6. You should see a friendly message asking you to wait before feeding again.
 7. Open `Schedules`.
 8. Add a feeding time.
 9. Confirm it appears in the list.

@@ -56,6 +56,22 @@ FEEDER_DRY_RUN=1 FEEDER_TIMEZONE=Asia/Manila python feeder.py
 
 ## Raspberry Pi Install
 
+For a fresh Raspberry Pi, prefer the automated installer:
+
+```bash
+./scripts/install_rpi.sh
+```
+
+For software-only testing on the Pi:
+
+```bash
+FEEDER_DRY_RUN=1 ./scripts/install_rpi.sh
+```
+
+Full fresh-Pi steps are in [Raspberry Pi Fresh Setup](RASPBERRY_PI_FRESH_SETUP.md).
+
+The manual install steps are below for reference.
+
 Recommended install path:
 
 ```text
@@ -121,7 +137,7 @@ sudo systemctl stop automated-cat-feeder
 
 ## Service Assumptions
 
-The provided service assumes:
+The automated installer generates the service for the current Pi user. The checked-in service file is a manual fallback and assumes:
 
 - Linux user: `pi`
 - Project path: `/opt/automated-cat-feeder`

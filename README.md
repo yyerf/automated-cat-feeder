@@ -26,6 +26,7 @@ automated-cat-feeder.service
 Detailed prototype guides live in [docs/README.md](docs/README.md).
 
 - [Quickstart](docs/QUICKSTART.md)
+- [Raspberry Pi Fresh Setup](docs/RASPBERRY_PI_FRESH_SETUP.md)
 - [Project Map](docs/PROJECT_MAP.md)
 - [Configuration](docs/CONFIGURATION.md)
 - [API Reference](docs/API_REFERENCE.md)
@@ -68,31 +69,24 @@ curl -X POST http://localhost:6767/feed-now
 
 ## Backend: Raspberry Pi Service
 
-Recommended install path on the Pi:
+For a new Raspberry Pi, copy the project to the Pi and run:
 
 ```bash
-sudo mkdir -p /opt/automated-cat-feeder
-sudo rsync -a --exclude '.git' ./ /opt/automated-cat-feeder/
-sudo chown -R pi:pi /opt/automated-cat-feeder
-
-cd /opt/automated-cat-feeder/backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+./scripts/install_rpi.sh
 ```
 
-Install and start systemd:
+For software-only testing first:
 
 ```bash
-sudo cp /opt/automated-cat-feeder/automated-cat-feeder.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now automated-cat-feeder
+FEEDER_DRY_RUN=1 ./scripts/install_rpi.sh
+```
+
+The installer creates `/opt/automated-cat-feeder`, installs dependencies, creates the database directory, installs a `systemd` service, starts it, and enables it on boot.
+
+Check status:
+
+```bash
 sudo systemctl status automated-cat-feeder
-```
-
-Logs:
-
-```bash
 journalctl -u automated-cat-feeder -f
 ```
 
@@ -104,7 +98,7 @@ hostname -I
 
 Then use `http://PI_IP:6767` in the mobile app.
 
-If your Raspberry Pi username is not `pi`, update `User=` and `Group=` in `automated-cat-feeder.service` before installing it.
+Full setup steps are in [Raspberry Pi Fresh Setup](docs/RASPBERRY_PI_FRESH_SETUP.md).
 
 ## Backend Behavior
 
@@ -125,11 +119,11 @@ flutter create --platforms=android,ios --no-overwrite .
 flutter run --dart-define=FEEDER_BASE_URL=http://192.168.1.50:6767
 ```
 
-Replace the IP with your Pi address. The app also has a settings button where the feeder URL can be changed and saved.
+Replace the IP with your Pi address.
 
 ## Notes For Prototyping
 
 - Start in `FEEDER_DRY_RUN=1` until the app and schedule flow work.
-- Keep the default debounce at 60 seconds while calibrating the servo.
+- Keep the default 60 second safety pause while calibrating the servo.
 - Tune `open_duty`, `closed_duty`, and timing values in `backend/servo.py` for your dispenser geometry.
 - Use the API status endpoint after every boot to confirm `scheduler_running` is true and `servo_mode` is `gpio` on the Pi.

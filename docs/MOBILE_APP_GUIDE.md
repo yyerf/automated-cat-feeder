@@ -1,15 +1,12 @@
 # Mobile App Guide
 
-The mobile app is a Flutter app using `http`, `provider`, and `shared_preferences`.
+The mobile app is a Flutter app using `http`.
 
 ## Files
 
 - App bootstrap and theme: `mobile_app/lib/main.dart`
-- Base URL configuration: `mobile_app/lib/config/app_config.dart`
-- API client: `mobile_app/lib/services/feeder_api_client.dart`
-- App state: `mobile_app/lib/state/feeder_controller.dart`
-- Home screen: `mobile_app/lib/screens/home_screen.dart`
-- Schedule screen: `mobile_app/lib/screens/schedule_screen.dart`
+- Base URL configuration: `mobile_app/lib/main.dart`
+- UI, state, and API calls: `mobile_app/lib/main.dart`
 
 ## First-Time Setup
 
@@ -67,15 +64,17 @@ hostname -I
 
 ## Configure URL In The App
 
-The app has a settings icon in the top-right app bar.
-
-Use it to change the feeder URL after launch:
+Use the Pi URL when running or building the app:
 
 ```text
 http://PI_IP:6767
 ```
 
-The saved URL is stored using `shared_preferences`, so it persists after app restart.
+Example:
+
+```bash
+flutter run --dart-define=FEEDER_BASE_URL=http://192.168.1.43:6767
+```
 
 ## App Screens
 
@@ -83,11 +82,9 @@ Home:
 
 - Connection status
 - `Feed Now`
-- Last feed time
-- Next feed time
-- Schedule count
-- Servo mode
-- Recent activity
+- Friendly last fed and next feeding times
+- Feeding safety message
+- Feeding times list
 
 Schedules:
 
@@ -106,4 +103,4 @@ If the Pi is offline:
 If feed-now is tapped twice quickly:
 
 - Backend returns HTTP `429`.
-- App shows the debounce message instead of pretending the feed succeeded.
+- App asks the user to wait a moment before feeding again.

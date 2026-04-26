@@ -27,7 +27,25 @@ python backend/feeder.py
 
 ## Systemd Configuration
 
-Edit this file before installing if your Pi username or path is different:
+For a fresh Pi, run the installer and it will generate the service for your actual Pi username:
+
+```bash
+./scripts/install_rpi.sh
+```
+
+Runtime settings are written to:
+
+```text
+/etc/default/automated-cat-feeder
+```
+
+The generated service is written to:
+
+```text
+/etc/systemd/system/automated-cat-feeder.service
+```
+
+If installing manually, edit this file before installing if your Pi username or path is different:
 
 ```text
 automated-cat-feeder.service
@@ -92,25 +110,19 @@ Calibration rule:
 Default base URL lives in:
 
 ```text
-mobile_app/lib/config/app_config.dart
+mobile_app/lib/main.dart
 ```
 
 Default:
 
 ```dart
-defaultValue: 'http://192.168.1.50:6767'
+defaultValue: 'http://10.0.2.2:6767'
 ```
 
 Override at run time:
 
 ```bash
 flutter run --dart-define=FEEDER_BASE_URL=http://PI_IP:6767
-```
-
-Change after launch:
-
-```text
-App bar -> settings icon -> Feeder URL
 ```
 
 ## Database

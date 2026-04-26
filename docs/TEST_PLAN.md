@@ -165,7 +165,7 @@ Pass conditions:
 - Home screen shows `Online`.
 - Last feed and next feed sections render.
 - Feed Now shows success message.
-- Immediate second Feed Now shows debounce message.
+- Immediate second Feed Now asks the user to wait before feeding again.
 - Schedule add/delete works.
 
 ## Test 9: Raspberry Pi Service

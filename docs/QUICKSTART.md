@@ -109,7 +109,7 @@ flutter run --dart-define=FEEDER_BASE_URL=http://192.168.1.50:6767
 
 - Home screen should show `Online`.
 - Tap `Feed Now`; it should show a success message.
-- Tap `Feed Now` again quickly; it should show the debounce message.
+- Tap `Feed Now` again quickly; it should ask you to wait before feeding again.
 - Open `Schedules`.
 - Add a feeding time.
 - Delete the feeding time.

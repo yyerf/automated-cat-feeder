@@ -5,6 +5,7 @@ This folder is the prototype handbook for the automated cat feeder.
 ## Start Here
 
 - [Quickstart](QUICKSTART.md): run the backend in dry-run mode and launch the Flutter app.
+- [Raspberry Pi Fresh Setup](RASPBERRY_PI_FRESH_SETUP.md): install on a new Pi and make it start automatically on boot.
 - [Project Map](PROJECT_MAP.md): where files live and what each one does.
 - [Test Plan](TEST_PLAN.md): repeatable test cases for backend, app, reboot behavior, and hardware.
 
