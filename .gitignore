@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+backend/.venv/
+backend/feeder.sqlite3
+backend/feeder.sqlite3-*
+mobile_app/.dart_tool/
+mobile_app/.flutter-plugins
+mobile_app/.flutter-plugins-dependencies
+mobile_app/build/
+mobile_app/android/
+mobile_app/ios/
+mobile_app/linux/
+mobile_app/macos/
+mobile_app/windows/

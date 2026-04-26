@@ -87,7 +87,7 @@ Requirements:
 
 * Clean architecture
 * Use HTTP package (no heavy frameworks)
-* Base URL configurable (e.g., http://192.168.x.x:5000)
+* Base URL configurable (e.g., http://192.168.x.x:67)
 
 Screens:
 

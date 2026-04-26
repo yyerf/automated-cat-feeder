@@ -1,0 +1,23 @@
+[Unit]
+Description=Local Smart Cat Feeder API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+SupplementaryGroups=gpio
+WorkingDirectory=/opt/automated-cat-feeder/backend
+Environment=FEEDER_HOST=0.0.0.0
+Environment=FEEDER_PORT=6767
+Environment=FEEDER_DB_PATH=/var/lib/automated-cat-feeder/feeder.sqlite3
+Environment=FEEDER_DRY_RUN=0
+Environment=FEEDER_DEBOUNCE_SECONDS=60
+ExecStart=/opt/automated-cat-feeder/backend/.venv/bin/python /opt/automated-cat-feeder/backend/feeder.py
+Restart=on-failure
+RestartSec=5
+StateDirectory=automated-cat-feeder
+
+[Install]
+WantedBy=multi-user.target
