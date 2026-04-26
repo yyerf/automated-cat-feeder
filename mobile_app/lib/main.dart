@@ -50,6 +50,9 @@ class _FeederHomeState extends State<FeederHome> {
   String? notice;
   bool loading = true;
   bool feeding = false;
+  bool calibrationMoving = false;
+  bool calibrationInitialized = false;
+  double calibrationDuty = 7.5;
   Timer? refreshTimer;
   Timer? noticeTimer;
 
@@ -90,6 +93,10 @@ class _FeederHomeState extends State<FeederHome> {
         status = jsonDecode(statusResponse.body) as Map<String, dynamic>;
         schedules = (jsonDecode(scheduleResponse.body)
             as Map<String, dynamic>)['schedules'] as List<dynamic>;
+        if (!calibrationInitialized) {
+          calibrationDuty = servoOpenDuty(status) ?? calibrationDuty;
+          calibrationInitialized = true;
+        }
         loading = false;
       });
       if (showSuccess) showNotice('Updated.');
@@ -97,6 +104,34 @@ class _FeederHomeState extends State<FeederHome> {
       if (!mounted) return;
       setState(() => loading = false);
       showNotice('The feeder is not reachable right now.');
+    }
+  }
+
+  Future<void> testServoPosition() async {
+    setState(() => calibrationMoving = true);
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$feederBaseUrl/servo/test-position'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'duty': double.parse(calibrationDuty.toStringAsFixed(2)),
+              'hold_seconds': 1.2,
+            }),
+          )
+          .timeout(const Duration(seconds: 5));
+      if (!mounted) return;
+      if (response.statusCode == 200) {
+        showNotice('Moved to ${calibrationDuty.toStringAsFixed(2)}. Tell me this number if it looks right.');
+      } else {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        showNotice(body['error'] as String? ?? 'Could not move the servo.');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      showNotice('Could not move the servo. Check the feeder connection.');
+    } finally {
+      if (mounted) setState(() => calibrationMoving = false);
     }
   }
 
@@ -185,6 +220,16 @@ class _FeederHomeState extends State<FeederHome> {
                   _MealSummary(status: status),
                   const SizedBox(height: 18),
                   _QuietInfoCard(status: status),
+                  const SizedBox(height: 18),
+                  _ServoCalibrationCard(
+                    duty: calibrationDuty,
+                    moving: calibrationMoving,
+                    closedDuty: servoClosedDuty(status),
+                    openDuty: servoOpenDuty(status),
+                    onChanged: (value) => setState(() => calibrationDuty = value),
+                    onMove: testServoPosition,
+                    onPreset: (value) => setState(() => calibrationDuty = value),
+                  ),
                   const SizedBox(height: 26),
                   _ScheduleHeader(onAdd: addSchedule),
                   const SizedBox(height: 10),
@@ -467,6 +512,100 @@ class _QuietInfoCard extends StatelessWidget {
   }
 }
 
+class _ServoCalibrationCard extends StatelessWidget {
+  const _ServoCalibrationCard({
+    required this.duty,
+    required this.moving,
+    required this.closedDuty,
+    required this.openDuty,
+    required this.onChanged,
+    required this.onMove,
+    required this.onPreset,
+  });
+
+  final double duty;
+  final bool moving;
+  final double? closedDuty;
+  final double? openDuty;
+  final ValueChanged<double> onChanged;
+  final VoidCallback onMove;
+  final ValueChanged<double> onPreset;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Servo position',
+                  style: TextStyle(
+                    color: Color(0xff1d1d1f),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                duty.toStringAsFixed(2),
+                style: const TextStyle(
+                  color: Color(0xff007aff),
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Move the slider, tap move, then tell me the number that looks right.',
+            style: TextStyle(color: Color(0xff6e6e73), fontSize: 15, height: 1.35),
+          ),
+          const SizedBox(height: 12),
+          CupertinoSlider(
+            min: 1.0,
+            max: 12.5,
+            divisions: 46,
+            value: duty.clamp(1.0, 12.5),
+            onChanged: moving ? null : onChanged,
+          ),
+          Row(
+            children: [
+              TextButton(
+                onPressed: moving || closedDuty == null ? null : () => onPreset(closedDuty!),
+                child: Text('Closed ${closedDuty?.toStringAsFixed(2) ?? ''}'),
+              ),
+              TextButton(
+                onPressed: moving || openDuty == null ? null : () => onPreset(openDuty!),
+                child: Text('Open ${openDuty?.toStringAsFixed(2) ?? ''}'),
+              ),
+              const Spacer(),
+              CupertinoButton.filled(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                borderRadius: BorderRadius.circular(14),
+                onPressed: moving ? null : onMove,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (moving) ...[
+                      const CupertinoActivityIndicator(color: Colors.white),
+                      const SizedBox(width: 8),
+                    ],
+                    const Text('Move'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ScheduleHeader extends StatelessWidget {
   const _ScheduleHeader({required this.onAdd});
 
@@ -699,6 +838,22 @@ String _friendlyScheduleError(String? message) {
     return 'That feeding time is already saved.';
   }
   return 'Could not add that feeding time.';
+}
+
+double? servoOpenDuty(Map<String, dynamic>? status) {
+  return servoConfigNumber(status, 'open_duty');
+}
+
+double? servoClosedDuty(Map<String, dynamic>? status) {
+  return servoConfigNumber(status, 'closed_duty');
+}
+
+double? servoConfigNumber(Map<String, dynamic>? status, String key) {
+  final config = status?['servo_config'];
+  if (config is! Map<String, dynamic>) return null;
+  final value = config[key];
+  if (value is num) return value.toDouble();
+  return double.tryParse('$value');
 }
 
 String safetyPauseText(dynamic secondsValue) {

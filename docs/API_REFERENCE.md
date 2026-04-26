@@ -78,6 +78,54 @@ HTTP 429
 }
 ```
 
+## GET /servo/config
+
+Returns the current servo tuning values.
+
+Command:
+
+```bash
+curl http://localhost:6767/servo/config
+```
+
+Response:
+
+```json
+{
+  "pin": 18,
+  "frequency_hz": 50,
+  "closed_duty": 2.5,
+  "open_duty": 7.5,
+  "move_seconds": 0.55,
+  "hold_seconds": 0.65,
+  "mode": "gpio"
+}
+```
+
+## POST /servo/test-position
+
+Moves the servo to one duty value for a short calibration test. This does not create a feed event and does not use the normal feeding safety pause.
+
+Use with an empty feeder.
+
+Command:
+
+```bash
+curl -X POST http://localhost:6767/servo/test-position \
+  -H 'Content-Type: application/json' \
+  -d '{"duty":7.5,"hold_seconds":1.2}'
+```
+
+Response:
+
+```json
+{
+  "ok": true,
+  "duty": 7.5,
+  "message": "Servo moved to duty 7.50."
+}
+```
+
 ## GET /schedules
 
 Lists all schedules.

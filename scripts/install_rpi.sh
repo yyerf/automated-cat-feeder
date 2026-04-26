@@ -10,6 +10,10 @@ PORT="${FEEDER_PORT:-6767}"
 DRY_RUN="${FEEDER_DRY_RUN:-0}"
 DEBOUNCE_SECONDS="${FEEDER_DEBOUNCE_SECONDS:-60}"
 TIMEZONE="${FEEDER_TIMEZONE:-}"
+SERVO_CLOSED_DUTY="${FEEDER_SERVO_CLOSED_DUTY:-}"
+SERVO_OPEN_DUTY="${FEEDER_SERVO_OPEN_DUTY:-}"
+SERVO_MOVE_SECONDS="${FEEDER_SERVO_MOVE_SECONDS:-}"
+SERVO_HOLD_SECONDS="${FEEDER_SERVO_HOLD_SECONDS:-}"
 RUN_USER="${SUDO_USER:-$(id -un)}"
 RUN_GROUP="$(id -gn "${RUN_USER}")"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -72,6 +76,22 @@ EOF
 
 if [[ -n "${TIMEZONE}" ]]; then
   echo "FEEDER_TIMEZONE=${TIMEZONE}" | sudo tee -a "${ENV_FILE}" >/dev/null
+fi
+
+if [[ -n "${SERVO_CLOSED_DUTY}" ]]; then
+  echo "FEEDER_SERVO_CLOSED_DUTY=${SERVO_CLOSED_DUTY}" | sudo tee -a "${ENV_FILE}" >/dev/null
+fi
+
+if [[ -n "${SERVO_OPEN_DUTY}" ]]; then
+  echo "FEEDER_SERVO_OPEN_DUTY=${SERVO_OPEN_DUTY}" | sudo tee -a "${ENV_FILE}" >/dev/null
+fi
+
+if [[ -n "${SERVO_MOVE_SECONDS}" ]]; then
+  echo "FEEDER_SERVO_MOVE_SECONDS=${SERVO_MOVE_SECONDS}" | sudo tee -a "${ENV_FILE}" >/dev/null
+fi
+
+if [[ -n "${SERVO_HOLD_SECONDS}" ]]; then
+  echo "FEEDER_SERVO_HOLD_SECONDS=${SERVO_HOLD_SECONDS}" | sudo tee -a "${ENV_FILE}" >/dev/null
 fi
 
 sudo tee "${SERVICE_FILE}" >/dev/null <<EOF

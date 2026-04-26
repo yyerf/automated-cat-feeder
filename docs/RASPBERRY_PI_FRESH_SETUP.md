@@ -9,7 +9,7 @@ The Raspberry Pi runs the backend, schedule storage, and servo control. The phon
 - Raspberry Pi with Raspberry Pi OS installed.
 - WiFi configured on the Pi.
 - SSH or keyboard/monitor access.
-- Servo wired to GPIO18, physical pin 12.
+- Servo signal wired to GPIO18, physical pin 12.
 - A separate 5V servo power supply is strongly recommended.
 
 ## 1. Prepare Raspberry Pi OS
@@ -158,18 +158,21 @@ If you are running the app directly on a physical phone later, build/install it 
 
 ## 7. Wire The Servo
 
-Use BCM GPIO18, physical pin 12:
+Use BCM GPIO18, physical pin 12.
 
 ```text
 Servo signal -> Raspberry Pi GPIO18, physical pin 12
-Servo GND    -> Raspberry Pi GND
 Servo VCC    -> External 5V servo supply
+Servo GND    -> External supply GND
+Servo GND    -> Raspberry Pi GND
 ```
 
-If using an external servo supply:
+If an Arduino is acting as the 5V/GND source, still connect the Raspberry Pi GND to the same Arduino/servo GND:
 
 ```text
-External supply GND -> Raspberry Pi GND
+Raspberry Pi GPIO18 -> Servo signal
+Raspberry Pi GND    -> Arduino GND / servo GND
+Arduino 5V          -> Servo VCC
 ```
 
 The shared ground is required.

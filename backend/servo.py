@@ -5,6 +5,16 @@ import time
 from threading import RLock
 
 
+def _env_int(name: str, default: int) -> int:
+    value = os.getenv(name)
+    return default if value is None or value.strip() == "" else int(value)
+
+
+def _env_float(name: str, default: float) -> float:
+    value = os.getenv(name)
+    return default if value is None or value.strip() == "" else float(value)
+
+
 class ServoFeeder:
     """
     Raspberry Pi wiring:
@@ -24,12 +34,12 @@ class ServoFeeder:
         hold_seconds: float = 0.65,
         dry_run: bool | None = None,
     ) -> None:
-        self.pin = pin
-        self.frequency_hz = frequency_hz
-        self.closed_duty = closed_duty
-        self.open_duty = open_duty
-        self.move_seconds = move_seconds
-        self.hold_seconds = hold_seconds
+        self.pin = _env_int("FEEDER_SERVO_PIN", pin)
+        self.frequency_hz = _env_int("FEEDER_SERVO_FREQUENCY_HZ", frequency_hz)
+        self.closed_duty = _env_float("FEEDER_SERVO_CLOSED_DUTY", closed_duty)
+        self.open_duty = _env_float("FEEDER_SERVO_OPEN_DUTY", open_duty)
+        self.move_seconds = _env_float("FEEDER_SERVO_MOVE_SECONDS", move_seconds)
+        self.hold_seconds = _env_float("FEEDER_SERVO_HOLD_SECONDS", hold_seconds)
         self._lock = RLock()
         self._gpio = None
         self._pwm = None
@@ -91,6 +101,35 @@ class ServoFeeder:
                     raise
 
             return "Food dispensed and servo returned closed."
+
+    def config(self) -> dict:
+        return {
+            "pin": self.pin,
+            "frequency_hz": self.frequency_hz,
+            "closed_duty": self.closed_duty,
+            "open_duty": self.open_duty,
+            "move_seconds": self.move_seconds,
+            "hold_seconds": self.hold_seconds,
+            "mode": self.mode,
+        }
+
+    def test_position(self, duty: float, hold_seconds: float = 1.2) -> str:
+        if duty < 1.0 or duty > 12.5:
+            raise ValueError("duty must be between 1.0 and 12.5")
+        hold_seconds = min(max(hold_seconds, 0.2), 3.0)
+
+        with self._lock:
+            if self.dry_run:
+                time.sleep(min(hold_seconds, 0.4))
+                return f"Dry-run moved to duty {duty:.2f}."
+
+            if self._pwm is None:
+                raise RuntimeError("servo PWM was not initialized")
+
+            self._pwm.ChangeDutyCycle(duty)
+            time.sleep(hold_seconds)
+            self._pwm.ChangeDutyCycle(0)
+            return f"Servo moved to duty {duty:.2f}."
 
     def cleanup(self) -> None:
         with self._lock:

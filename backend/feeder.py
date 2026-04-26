@@ -65,6 +65,7 @@ def create_app() -> Flask:
                 "next_feed_time": scheduler.next_run_time(),
                 "debounce_seconds": scheduler.debounce_seconds,
                 "servo_mode": servo_instance.mode,
+                "servo_config": servo_instance.config(),
                 "startup_reconcile": scheduler.last_startup_reconcile,
                 "recent_events": recent_events,
             }
@@ -78,6 +79,21 @@ def create_app() -> Flask:
         if result.debounced:
             return jsonify(result.to_dict()), 429
         return jsonify(result.to_dict()), 500
+
+    @app.get("/servo/config")
+    def servo_config():
+        return jsonify(app.config["FEEDER_SERVO"].config())
+
+    @app.post("/servo/test-position")
+    def servo_test_position():
+        payload = request.get_json(silent=True) or {}
+        try:
+            duty = float(payload.get("duty"))
+            hold_seconds = float(payload.get("hold_seconds", 1.2))
+            message = app.config["FEEDER_SERVO"].test_position(duty, hold_seconds)
+        except (TypeError, ValueError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        return jsonify({"ok": True, "duty": duty, "message": message}), 200
 
     @app.get("/schedules")
     def schedules():

@@ -1,47 +1,80 @@
 # Hardware Guide
 
-This project targets a Raspberry Pi 3 with a servo on GPIO18.
+This project targets a Raspberry Pi 3 with a servo signal on GPIO18.
+
+The servo should use an external 5V supply. Do not power the servo from the Raspberry Pi 5V pin if it causes undervoltage warnings.
 
 ## Parts
 
 - Raspberry Pi 3
 - MicroSD card with Raspberry Pi OS
 - Servo motor
+- External 5V servo power supply
 - Feeder gate or rotating dispenser mechanism
-- 5V servo power supply, recommended
 - Jumper wires
 
-## Wiring
+## Recommended Wiring
 
-Servo:
-
-```text
-Servo VCC    -> 5V supply
-Servo GND    -> Raspberry Pi GND
-Servo Signal -> GPIO18, physical pin 12
-```
-
-If using an external servo supply:
+Use this wiring for your current setup: external 5V powers the servo, and the Raspberry Pi only sends the control signal.
 
 ```text
-External supply GND -> Raspberry Pi GND
+Raspberry Pi                         Servo
+------------                         -----
+GPIO18, physical pin 12 ----------> Signal / orange or yellow wire
+GND, physical pin 6      ----------> GND / brown or black wire
+
+External 5V supply                   Servo
+------------------                   -----
++5V -------------------------------> VCC / red wire
+GND -------------------------------> GND / brown or black wire
 ```
 
-The ground must be shared or the signal will be unreliable.
+The important part:
 
-## Why External Servo Power Is Recommended
+```text
+External supply GND
+        |
+        +---- Servo GND
+        |
+        +---- Raspberry Pi GND
+```
 
-Servos can draw sudden current spikes. If powered directly from the Pi, the Pi can reboot or the servo can behave unpredictably. A separate 5V supply is safer for a feeder prototype.
+The Raspberry Pi and servo power supply must share ground. Without shared ground, the GPIO18 signal has no stable reference and the servo may jitter, fail to move, or move unpredictably.
+
+## If You Are Using An Arduino As The 5V/GND Source
+
+If the servo ground is connected to an Arduino, the Raspberry Pi ground still needs to connect to that same ground.
+
+```text
+Raspberry Pi GPIO18 ----------------> Servo signal
+Raspberry Pi GND -------------------> Arduino GND / servo GND
+Arduino or external 5V -------------> Servo VCC
+Arduino GND ------------------------> Servo GND
+```
+
+Do not connect the external 5V positive line to the Raspberry Pi 5V pin unless you intentionally know you are powering the Pi from that regulated supply. For this feeder, the safer layout is external +5V to servo VCC only.
+
+If the servo still does not move, check this first:
+
+```text
+Pi GND, Arduino GND, external supply GND, and servo GND must all be connected together.
+```
+
+The Raspberry Pi can send a GPIO18 signal, but the servo cannot read that signal correctly unless both devices share ground.
 
 ## GPIO Mode
 
 The code uses BCM numbering:
 
 ```python
-pin=18
+pin = 18
 ```
 
-That means GPIO18, physical pin 12.
+That means:
+
+```text
+GPIO18 = physical pin 12
+```
 
 ## First Servo Test
 
@@ -68,21 +101,74 @@ Expected movement:
 3. Servo returns to closed position.
 4. PWM duty cycle drops to avoid buzzing.
 
-## Calibration
+## Undervoltage Check
 
-Edit:
+On the Pi:
 
-```text
-backend/servo.py
+```bash
+vcgencmd get_throttled
 ```
 
-Tune:
+Good:
 
-```python
-closed_duty=2.5
-open_duty=7.5
-move_seconds=0.55
-hold_seconds=0.65
+```text
+throttled=0x0
+```
+
+If you see something like this:
+
+```text
+throttled=0x50005
+```
+
+the Pi has detected undervoltage and may currently be throttled. Fix the Pi power supply before trusting servo behavior.
+
+Common causes:
+
+- Pi power supply is too weak.
+- Servo is still drawing power from the Pi.
+- Servo/external supply wiring is backfeeding the Pi.
+- External servo supply ground is not shared with Pi ground.
+- Arduino 5V output is not strong enough for the servo current.
+
+Recommended fix:
+
+- Use a proper Raspberry Pi power adapter for the Pi.
+- Use a separate 5V supply for the servo with enough current.
+- Connect all grounds together.
+- Keep external +5V connected to servo VCC only, not to the Pi 5V pin.
+
+## Calibration
+
+The phone app has a `Servo position` calibration card. Move the slider, tap `Move`, and note the number that gives the position you want.
+
+Use the calibration tool with an empty feeder.
+
+You can also test from the Pi:
+
+```bash
+curl -X POST http://localhost:6767/servo/test-position \
+  -H 'Content-Type: application/json' \
+  -d '{"duty":7.5,"hold_seconds":1.2}'
+```
+
+After finding the closed and open values, save them in:
+
+```text
+/etc/default/automated-cat-feeder
+```
+
+Example:
+
+```text
+FEEDER_SERVO_CLOSED_DUTY=2.75
+FEEDER_SERVO_OPEN_DUTY=7.25
+```
+
+Then restart:
+
+```bash
+sudo systemctl restart automated-cat-feeder
 ```
 
 Suggested calibration process:
@@ -103,6 +189,9 @@ Suggested calibration process:
 - Keep `FEEDER_DEBOUNCE_SECONDS=60` for real use.
 - Confirm the closed position before adding food.
 - Watch the first several real feed cycles.
+- Never route servo motor current through the Pi 5V pin.
+- Always share ground between the Pi and servo power supply.
+- Do not connect mains voltage anywhere in this feeder prototype.
 
 ## Mechanical Prototype Notes
 

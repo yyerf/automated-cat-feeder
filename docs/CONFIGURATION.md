@@ -14,6 +14,12 @@ The backend reads these environment variables.
 | `FEEDER_DRY_RUN` | automatic | `1` simulates servo, `0` requires real GPIO. |
 | `FEEDER_DEBOUNCE_SECONDS` | `60` | Minimum seconds between successful feed actions. |
 | `FEEDER_TIMEZONE` | system local timezone | Timezone for APScheduler cron triggers. |
+| `FEEDER_SERVO_PIN` | `18` | BCM GPIO pin for the servo signal. |
+| `FEEDER_SERVO_FREQUENCY_HZ` | `50` | Servo PWM frequency. |
+| `FEEDER_SERVO_CLOSED_DUTY` | `2.5` | Closed gate position. |
+| `FEEDER_SERVO_OPEN_DUTY` | `7.5` | Open gate position. |
+| `FEEDER_SERVO_MOVE_SECONDS` | `0.55` | Time for the servo to reach each position. |
+| `FEEDER_SERVO_HOLD_SECONDS` | `0.65` | Time held open during a feed. |
 
 Example:
 
@@ -62,6 +68,8 @@ Environment=FEEDER_PORT=6767
 Environment=FEEDER_DB_PATH=/var/lib/automated-cat-feeder/feeder.sqlite3
 Environment=FEEDER_DRY_RUN=0
 Environment=FEEDER_DEBOUNCE_SECONDS=60
+Environment=FEEDER_SERVO_CLOSED_DUTY=2.5
+Environment=FEEDER_SERVO_OPEN_DUTY=7.5
 ExecStart=/opt/automated-cat-feeder/backend/.venv/bin/python /opt/automated-cat-feeder/backend/feeder.py
 ```
 
@@ -97,6 +105,25 @@ What to tune:
 - `open_duty`: position that releases food.
 - `move_seconds`: time for the servo to reach each position.
 - `hold_seconds`: time held open during a dispense.
+
+After finding good values, save them on the Pi:
+
+```bash
+sudo nano /etc/default/automated-cat-feeder
+```
+
+Example:
+
+```text
+FEEDER_SERVO_CLOSED_DUTY=2.75
+FEEDER_SERVO_OPEN_DUTY=7.25
+```
+
+Restart:
+
+```bash
+sudo systemctl restart automated-cat-feeder
+```
 
 Calibration rule:
 
